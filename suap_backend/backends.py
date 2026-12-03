@@ -77,14 +77,13 @@ class SuapOAuth2(BaseOAuth2):
         return user_data
 
     def get_user_details(self, response):
-        raw_name = next(
-            (
-                response.get(field, '').strip()
-                for field in ('nome_social', 'nome_registro', 'nome', 'nome_usual')
-                if isinstance(response.get(field), str) and response[field].strip()
-            ),
-            '',
-        )
+        name_candidates = []
+        for field in ('nome_registro', 'nome', 'nome_usual', 'nome_social'):
+            value = response.get(field)
+            if isinstance(value, str) and value.strip():
+                name_candidates.append(value.strip())
+
+        raw_name = max(name_candidates, key=lambda value: len(value.split()), default='')
         full_name = raw_name
         if raw_name.isupper():
             name_parts = raw_name.split()

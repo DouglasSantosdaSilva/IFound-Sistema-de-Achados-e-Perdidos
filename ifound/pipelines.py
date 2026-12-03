@@ -28,10 +28,30 @@ def _candidate_course(response):
 
 
 def _is_legacy_imported_name(current_name, imported_name):
-    return (
-        isinstance(current_name, str)
-        and current_name.isupper()
-        and current_name.strip().casefold() == imported_name.strip().casefold()
+    current = str(current_name).strip()
+    imported = str(imported_name).strip()
+    if not current or not imported:
+        return False
+
+    if current.isupper():
+        return True
+
+    current_parts = current.split()
+    imported_parts = imported.split()
+    if len(imported_parts) <= len(current_parts):
+        return False
+
+    same_first_name = (
+        current_parts[0].casefold() == imported_parts[0].casefold()
+    )
+    same_last_name = (
+        current_parts[-1].casefold() == imported_parts[-1].casefold()
+    )
+    imported_starts_with_current = imported.casefold().startswith(
+        current.casefold()
+    )
+    return same_first_name and (
+        same_last_name or imported_starts_with_current
     )
 
 
@@ -158,7 +178,7 @@ def criar_perfil_ifound(backend, user=None, details=None, response=None, **kwarg
     changed_profile_fields = []
     if full_name and (
         not profile.nome_completo
-        or _is_legacy_imported_name(profile.nome_completo, previous_user_name)
+        or _is_legacy_imported_name(profile.nome_completo, full_name)
     ):
         profile.nome_completo = full_name
         changed_profile_fields.append('nome_completo')

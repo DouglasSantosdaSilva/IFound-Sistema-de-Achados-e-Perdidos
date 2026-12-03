@@ -75,6 +75,68 @@ class SuapProfileSyncTests(TestCase):
 
 		self.assertEqual(details['email'], 'maria.santos@classroom.ifrn.edu.br')
 
+	def test_registration_name_takes_precedence_over_social_name(self):
+		response = {
+			**self.response,
+			'nome_social': 'Maria Santos',
+			'nome_usual': 'Maria S.',
+			'nome': 'Maria da Silva Santos',
+			'nome_registro': 'Maria da Silva Santos',
+		}
+
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			response,
+		)
+
+		self.assertEqual(details['fullname'], 'Maria da Silva Santos')
+
+	def test_fullest_name_field_is_selected_even_if_registration_field_is_shorter(self):
+		response = {
+			**self.response,
+			'nome_social': 'Laura',
+			'nome_usual': 'Laura S.',
+			'nome': 'Laura Barbosa da Silva',
+			'nome_registro': 'Laura Silva',
+		}
+
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			response,
+		)
+
+		self.assertEqual(details['fullname'], 'Laura Barbosa da Silva')
+
+	def test_incomplete_existing_profile_name_is_completed_from_suap(self):
+		user = User.objects.create_user(
+			username='98765',
+			first_name='Laura',
+			last_name='Silva',
+		)
+		profile = Perfil.objects.create(
+			user=user,
+			nome_completo='Laura Barbosa',
+		)
+		response = {
+			**self.response,
+			'nome_registro': 'Laura Barbosa da Silva',
+			'nome_social': 'Laura',
+		}
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			response,
+		)
+
+		criar_perfil_ifound(
+			self.backend,
+			user=user,
+			details=details,
+			response=response,
+		)
+
+		profile.refresh_from_db()
+		self.assertEqual(profile.nome_completo, 'Laura Barbosa da Silva')
+
 	def test_user_data_adds_vinculos_from_suap_using_the_same_access_token(self):
 		user_data = {'identificacao': '98765'}
 		vinculos = {'results': [{'detalhamento': {'curso': 'Informática'}}]}
