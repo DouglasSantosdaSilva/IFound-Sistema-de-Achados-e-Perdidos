@@ -150,6 +150,7 @@ AUTHENTICATION_BACKENDS = (
 # Credenciais da aplicação OAuth2 cadastrada no SUAP
 SOCIAL_AUTH_SUAP_KEY = os.environ.get('SOCIAL_AUTH_SUAP_KEY', '')
 SOCIAL_AUTH_SUAP_SECRET = os.environ.get('SOCIAL_AUTH_SUAP_SECRET', '')
+SOCIAL_AUTH_SUAP_PROTECTED_USER_FIELDS = ('first_name', 'last_name')
 
 SOCIAL_AUTH_PIPELINE = (
     'social_core.pipeline.social_auth.social_details',

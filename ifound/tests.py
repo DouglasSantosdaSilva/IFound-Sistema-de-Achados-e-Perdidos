@@ -5,7 +5,8 @@ from io import BytesIO, StringIO
 import re
 from datetime import date, datetime, timedelta
 import tempfile
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from PIL import Image
 from django.contrib.auth.models import User
@@ -15,7 +16,239 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 
 from .models import Perfil, Item, Solicitacao
+from .pipelines import criar_perfil_ifound
 from .prazos import calcular_prazo_retirada
+from suap_backend.backends import SuapOAuth2
+
+
+class SuapProfileSyncTests(TestCase):
+	def setUp(self):
+		self.backend = SimpleNamespace(name='suap')
+		self.response = {
+			'identificacao': '98765',
+			'nome_social': '',
+			'nome_registro': 'MARIA DA SILVA SANTOS',
+			'nome': 'MARIA DA SILVA SANTOS',
+			'email_preferencial': 'maria.santos@gmail.com',
+			'email': 'maria.santos@gmail.com',
+			'email_escolar': 'maria.santos@ifrn.edu.br',
+			'email_academico': 'maria.santos@escolar.ifrn.edu.br',
+			'email_google_classroom': 'maria.santos@classroom.ifrn.edu.br',
+			'email_secundario': '',
+			'tipo_usuario': 'Aluno',
+			'periodo_referencia': '3',
+			'matriz': '2023.1',
+			'curso': 'Técnico em Meio Ambiente',
+			'vinculos': [
+				{
+					'detalhamento': {
+						'ativo': True,
+						'curso': 'Informática',
+					},
+				},
+			],
+		}
+
+	def test_suap_details_preserve_full_name_and_use_available_email(self):
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			self.response,
+		)
+
+		self.assertEqual(details['username'], '98765')
+		self.assertEqual(details['fullname'], 'Maria da Silva Santos')
+		self.assertEqual(details['first_name'], 'Maria')
+		self.assertEqual(details['last_name'], 'da Silva Santos')
+		self.assertEqual(details['email'], 'maria.santos@ifrn.edu.br')
+
+	def test_classroom_email_is_used_when_academic_email_is_empty(self):
+		response = {
+			**self.response,
+			'email_escolar': '',
+			'email_academico': '',
+		}
+
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			response,
+		)
+
+		self.assertEqual(details['email'], 'maria.santos@classroom.ifrn.edu.br')
+
+	def test_user_data_adds_vinculos_from_suap_using_the_same_access_token(self):
+		user_data = {'identificacao': '98765'}
+		vinculos = {'results': [{'detalhamento': {'curso': 'Informática'}}]}
+		student = {
+			'email_escolar': 'maria.santos@ifrn.edu.br',
+			'periodo_referencia': 3,
+			'curso': 'Técnico em Meio Ambiente',
+			'matriz': '2023.1',
+			'cpf': 'must not be persisted',
+			'foto_base64': 'must not be persisted',
+		}
+		request = Mock(side_effect=[
+			SimpleNamespace(json=lambda: user_data),
+			SimpleNamespace(json=lambda: vinculos),
+			SimpleNamespace(json=lambda: student),
+		])
+		backend = SimpleNamespace(
+			ID_KEY='identificacao',
+			USER_DATA_URL=SuapOAuth2.USER_DATA_URL,
+			USER_LINKS_URL=SuapOAuth2.USER_LINKS_URL,
+			STUDENT_DATA_URL=SuapOAuth2.STUDENT_DATA_URL,
+			request=request,
+		)
+
+		result = SuapOAuth2.user_data(
+			backend,
+			'access-token',
+			response={'scope': 'read'},
+		)
+
+		self.assertEqual(result['vinculos'], vinculos['results'])
+		self.assertEqual(result['periodo_referencia'], '3')
+		self.assertEqual(result['matriz'], '2023.1')
+		self.assertEqual(result['curso'], 'Técnico em Meio Ambiente')
+		self.assertNotIn('cpf', result)
+		self.assertNotIn('foto_base64', result)
+		self.assertEqual(request.call_count, 3)
+		self.assertEqual(
+			request.call_args_list[1].kwargs['url'],
+			SuapOAuth2.USER_LINKS_URL,
+		)
+		self.assertEqual(
+			request.call_args_list[2].kwargs,
+			{
+				'url': SuapOAuth2.STUDENT_DATA_URL,
+				'method': 'GET',
+				'headers': {'Authorization': 'Bearer access-token'},
+			},
+		)
+
+	def test_new_user_profile_receives_suap_data_available_in_response(self):
+		user = User.objects.create_user(username='98765')
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			self.response,
+		)
+
+		criar_perfil_ifound(
+			self.backend,
+			user=user,
+			details=details,
+			response=self.response,
+		)
+
+		user.refresh_from_db()
+		profile = Perfil.objects.get(user=user)
+		self.assertEqual(user.email, 'maria.santos@ifrn.edu.br')
+		self.assertEqual(user.first_name, 'Maria')
+		self.assertEqual(user.last_name, 'da Silva Santos')
+		self.assertEqual(profile.nome_completo, 'Maria da Silva Santos')
+		self.assertEqual(profile.curso, 'Técnico em Meio Ambiente')
+		self.assertEqual(profile.periodo, '3')
+		self.assertEqual(profile.vinculo, 'Aluno')
+		self.assertEqual(profile.turma, '2023.1')
+
+	def test_existing_user_is_synced_without_replacing_manual_profile_data(self):
+		user = User.objects.create_user(
+			username='98765',
+			email='manual@example.com',
+			first_name='Nome',
+			last_name='Manual',
+		)
+		profile = Perfil.objects.create(
+			user=user,
+			nome_completo='Nome escolhido manualmente',
+			curso='Curso informado manualmente',
+			turma='Turma informada manualmente',
+		)
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			self.response,
+		)
+
+		criar_perfil_ifound(
+			self.backend,
+			user=user,
+			details=details,
+			response=self.response,
+		)
+
+		user.refresh_from_db()
+		profile.refresh_from_db()
+		self.assertEqual(user.email, 'manual@example.com')
+		self.assertEqual((user.first_name, user.last_name), ('Nome', 'Manual'))
+		self.assertEqual(profile.nome_completo, 'Nome escolhido manualmente')
+		self.assertEqual(profile.curso, 'Curso informado manualmente')
+		self.assertEqual(profile.turma, 'Turma informada manualmente')
+		self.assertEqual(profile.periodo, '3')
+
+	def test_existing_suap_email_is_replaced_by_school_email(self):
+		user = User.objects.create_user(
+			username='98765',
+			email='maria.santos@gmail.com',
+		)
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			self.response,
+		)
+
+		criar_perfil_ifound(
+			self.backend,
+			user=user,
+			details=details,
+			response=self.response,
+		)
+
+		user.refresh_from_db()
+		self.assertEqual(user.email, 'maria.santos@ifrn.edu.br')
+
+	def test_existing_legacy_uppercase_name_and_empty_fields_are_synchronized(self):
+		user = User.objects.create_user(
+			username='98765',
+			first_name='MARIA',
+			last_name='SANTOS',
+		)
+		profile = Perfil.objects.create(
+			user=user,
+			nome_completo='MARIA SANTOS',
+		)
+		details = SuapOAuth2.get_user_details(
+			SimpleNamespace(ID_KEY='identificacao'),
+			self.response,
+		)
+
+		criar_perfil_ifound(
+			self.backend,
+			user=user,
+			details=details,
+			response=self.response,
+		)
+
+		user.refresh_from_db()
+		profile.refresh_from_db()
+		self.assertEqual((user.first_name, user.last_name), ('Maria', 'da Silva Santos'))
+		self.assertEqual(profile.nome_completo, 'Maria da Silva Santos')
+		self.assertEqual(user.email, 'maria.santos@ifrn.edu.br')
+		self.assertEqual(profile.curso, 'Técnico em Meio Ambiente')
+		self.assertEqual(profile.periodo, '3')
+
+	def test_profile_page_shows_period_separately_from_manual_class(self):
+		user = User.objects.create_user(username='98765')
+		profile = Perfil.objects.create(
+			user=user,
+			turma='INFO3V',
+			periodo='3',
+		)
+		self.client.force_login(user)
+
+		response = self.client.get(reverse('perfil'))
+
+		self.assertContains(response, '<span class="profile-data-label">Turma</span>')
+		self.assertContains(response, '<p>INFO3V</p>')
+		self.assertContains(response, '<span class="profile-data-label">Período</span>')
+		self.assertContains(response, '<p>3</p>')
 
 
 class ProfilePhotoUploadTests(TestCase):
