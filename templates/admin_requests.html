@@ -55,7 +55,11 @@
                             <td>
                                 {% if solicitacao.foto_comprovante %}
                                     <a class="if-admin-proof-link" href="{{ solicitacao.foto_comprovante.url }}" target="_blank" rel="noopener">Visualizar comprovante</a>
-                                {% else %}
+                                {% endif %}
+                                {% if solicitacao.descricao_comprovante %}
+                                    <span class="if-admin-muted-value">Descrição disponível</span>
+                                {% endif %}
+                                {% if not solicitacao.foto_comprovante and not solicitacao.descricao_comprovante %}
                                     <span class="if-admin-muted-value">Não disponível</span>
                                 {% endif %}
                             </td>

@@ -1,9 +1,10 @@
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('claimForm');
     const fileInput = document.getElementById('fotoComprovante');
+    const descriptionInput = document.getElementById('descricaoComprovante');
     const fileName = document.getElementById('selectedFileName');
     const toastContainer = document.getElementById('toast-container');
-    if (!form || !fileInput) return;
+    if (!form || !fileInput || !descriptionInput) return;
 
     function showToast(message, type = 'info') {
         if (!toastContainer) return;
@@ -44,13 +45,15 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const file = fileInput.files?.[0];
-        if (!file) {
-            showToast('Selecione uma foto de comprovação antes de continuar.', 'error');
+        const description = descriptionInput.value.trim();
+        if (!file && !description) {
+            showToast('Envie uma foto ou descreva o objeto para comprovar que ele pertence a você.', 'error');
             return;
         }
 
         const formData = new FormData();
-        formData.append('foto_comprovante', file);
+        if (file) formData.append('foto_comprovante', file);
+        formData.append('descricao_comprovante', description);
         const submitButton = form.querySelector('[type="submit"]');
         if (submitButton) submitButton.disabled = true;
 

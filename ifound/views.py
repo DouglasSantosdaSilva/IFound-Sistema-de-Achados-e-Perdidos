@@ -25,6 +25,23 @@ from .models import Perfil, Item, Solicitacao
 from .prazos import calcular_prazo_retirada
 
 
+def _validate_solicitation_photo(photo):
+    allowed_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
+    if os.path.splitext(photo.name)[1].lower() not in allowed_extensions:
+        return 'Selecione um arquivo de imagem válido.'
+
+    try:
+        with Image.open(photo) as image:
+            if image.format not in {'JPEG', 'PNG', 'WEBP'}:
+                raise ValidationError('Formato inválido')
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, ValidationError):
+        return 'Selecione um arquivo de imagem válido.'
+
+    photo.seek(0)
+    return None
+
+
 def _status_label(status_value):
     if status_value == 'perdi':
         return 'Perdido'
@@ -787,36 +804,29 @@ def confirmar_solicitacao(request, item_id):
             )
 
         foto = request.FILES.get('foto_comprovante')
-
-        if not foto:
+        descricao_comprovante = (request.POST.get('descricao_comprovante') or '').strip()
+        if not foto and not descricao_comprovante:
             return JsonResponse(
-                {'success': False, 'message': 'Envie um comprovante para continuar.'},
+                {
+                    'success': False,
+                    'message': 'Envie uma foto ou descreva o objeto para comprovar que ele pertence a você.',
+                },
                 status=400,
             )
 
-        extensoes_permitidas = {'.jpg', '.jpeg', '.png', '.webp'}
-        if os.path.splitext(foto.name)[1].lower() not in extensoes_permitidas:
-            return JsonResponse(
-                {'success': False, 'message': 'Selecione um arquivo de imagem válido.'},
-                status=400,
-            )
+        if foto:
+            validation_error = _validate_solicitation_photo(foto)
+            if validation_error:
+                return JsonResponse(
+                    {'success': False, 'message': validation_error},
+                    status=400,
+                )
 
-        try:
-            with Image.open(foto) as imagem:
-                if imagem.format not in {'JPEG', 'PNG', 'WEBP', 'GIF'}:
-                    raise ValidationError('Formato inválido')
-                imagem.verify()
-        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, ValidationError):
-            return JsonResponse(
-                {'success': False, 'message': 'Selecione um arquivo de imagem válido.'},
-                status=400,
-            )
-
-        foto.seek(0)
         solicitacao = Solicitacao.objects.create(
             item=item,
             solicitante=request.user,
-            foto_comprovante=foto,
+            foto_comprovante=foto or '',
+            descricao_comprovante=descricao_comprovante,
             status='em_analise',
         )
 
@@ -874,31 +884,42 @@ def detalhar_item(request, id):
 
     if request.method == 'POST':
         foto = request.FILES.get('foto_comprovante')
+        descricao_comprovante = (request.POST.get('descricao_comprovante') or '').strip()
+        solicitacao_existente = Solicitacao.objects.filter(
+            item=item,
+            solicitante=request.user,
+        ).first()
+
+        if solicitacao_existente:
+            messages.error(request, 'Você já possui uma solicitação para este item.')
+            return redirect('detalhar_solicitacao', id=solicitacao_existente.id)
+
+        if not foto and not descricao_comprovante:
+            return JsonResponse(
+                {'success': False, 'message': 'Envie uma foto ou descreva o objeto para comprovar que ele pertence a você.'},
+                status=400,
+            )
 
         if foto:
-            solicitacao = Solicitacao.objects.filter(item=item, solicitante=request.user).first()
-            if solicitacao:
-                messages.error(request, 'Você já possui uma solicitação para este item.')
-                return redirect('detalhar_solicitacao', id=solicitacao.id)
+            validation_error = _validate_solicitation_photo(foto)
+            if validation_error:
+                messages.error(request, validation_error)
+                return redirect('confirmar_solicitacao', item_id=item.id)
 
-            Solicitacao.objects.create(
-                item=item,
-                solicitante=request.user,
-                foto_comprovante=foto,
-                status='em_analise',
-            )
-
-            messages.success(
-                request,
-                'Solicitação enviada com sucesso!'
-            )
-
-            return redirect('minhas_solicitacoes')
-
-        messages.error(
-            request,
-            'Envie um comprovante para continuar.'
+        Solicitacao.objects.create(
+            item=item,
+            solicitante=request.user,
+            foto_comprovante=foto or '',
+            descricao_comprovante=descricao_comprovante,
+            status='em_analise',
         )
+
+        messages.success(
+            request,
+            'Solicitação enviada com sucesso!'
+        )
+
+        return redirect('minhas_solicitacoes')
 
     return render(
         request,

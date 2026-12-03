@@ -230,14 +230,22 @@
                         <h3>Comprovante enviado</h3>
                     </div>
 
-                    {% if solicitacao.foto_comprovante %}
+                    {% if solicitacao.foto_comprovante or solicitacao.descricao_comprovante %}
 
-                        <div class="request-proof">
-                            <img
-                                src="{{ solicitacao.foto_comprovante.url }}"
-                                alt="Comprovante enviado na solicitação"
-                            >
-                        </div>
+                        {% if solicitacao.foto_comprovante %}
+                            <div class="request-proof">
+                                <img
+                                    src="{{ solicitacao.foto_comprovante.url }}"
+                                    alt="Comprovante enviado na solicitação"
+                                >
+                            </div>
+                        {% endif %}
+
+                        {% if solicitacao.descricao_comprovante %}
+                            <div class="request-description request-proof-description">
+                                {{ solicitacao.descricao_comprovante }}
+                            </div>
+                        {% endif %}
 
                     {% else %}
 

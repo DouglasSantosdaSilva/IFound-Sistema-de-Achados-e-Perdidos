@@ -111,6 +111,11 @@ class SolicitationFlowTests(TestCase):
 		Image.new('RGB', (2, 2), color='blue').save(content, format='JPEG')
 		return SimpleUploadedFile(name, content.getvalue(), content_type='image/jpeg')
 
+	def _image_upload_as(self, image_format, name):
+		content = BytesIO()
+		Image.new('RGB', (2, 2), color='blue').save(content, format=image_format)
+		return SimpleUploadedFile(name, content.getvalue(), content_type=f'image/{image_format.lower()}')
+
 	def test_user_can_view_their_solicitations_page(self):
 		response = self.client.get(reverse('minhas_solicitacoes'))
 		self.assertEqual(response.status_code, 200)
@@ -141,6 +146,10 @@ class SolicitationFlowTests(TestCase):
 		self.assertContains(response, self.item.nome)
 		self.assertContains(response, self.item.local)
 		self.assertContains(response, 'name="foto_comprovante"')
+		self.assertNotContains(response, 'name="foto_comprovante" accept=".jpg,.jpeg,.png,.webp" required')
+		self.assertContains(response, 'name="descricao_comprovante"')
+		self.assertContains(response, 'Descreva características que ajudem a identificar o objeto')
+		self.assertContains(response, 'static/js/confirmar_solicitacao.js?v=20261203')
 		self.assertContains(response, reverse('detalhar_item', args=[self.item.id]))
 
 	def test_item_verification_points_to_confirmation_when_request_is_new(self):
@@ -170,6 +179,126 @@ class SolicitationFlowTests(TestCase):
 		self.assertContains(list_response, self.item.nome)
 		self.assertContains(list_response, self.item.local)
 		self.assertContains(list_response, reverse('detalhar_solicitacao', args=[solicitacao.id]))
+
+	def test_description_only_submission_creates_request(self):
+		response = self.client.post(
+			reverse('confirmar_solicitacao', args=[self.item.id]),
+			{'descricao_comprovante': 'Marca azul com uma etiqueta no verso.'},
+			HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(response.json()['success'])
+		solicitacao = Solicitacao.objects.get(item=self.item, solicitante=self.user)
+		self.assertFalse(solicitacao.foto_comprovante)
+		self.assertEqual(solicitacao.descricao_comprovante, 'Marca azul com uma etiqueta no verso.')
+		self.assertEqual(solicitacao.status, 'em_analise')
+
+	def test_photo_and_description_can_be_submitted_together(self):
+		response = self.client.post(
+			reverse('confirmar_solicitacao', args=[self.item.id]),
+			{
+				'foto_comprovante': self._image_upload(),
+				'descricao_comprovante': 'Tem uma marca específica na lateral.',
+			},
+			HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+		)
+
+		self.assertEqual(response.status_code, 200)
+		solicitacao = Solicitacao.objects.get(item=self.item, solicitante=self.user)
+		self.assertTrue(solicitacao.foto_comprovante)
+		self.assertEqual(solicitacao.descricao_comprovante, 'Tem uma marca específica na lateral.')
+
+	def test_submission_without_photo_or_nonblank_description_is_rejected(self):
+		for description in ('', ' \n\t '):
+			with self.subTest(description=description):
+				response = self.client.post(
+					reverse('confirmar_solicitacao', args=[self.item.id]),
+					{'descricao_comprovante': description},
+					HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+				)
+
+				self.assertEqual(response.status_code, 400)
+				self.assertIn('Envie uma foto ou descreva o objeto', response.json()['message'])
+				self.assertFalse(Solicitacao.objects.filter(item=self.item, solicitante=self.user).exists())
+
+	def test_invalid_photo_is_rejected_even_when_description_is_present(self):
+		invalid_photo = SimpleUploadedFile(
+			'comprovante.gif',
+			b'not an image',
+			content_type='image/gif',
+		)
+		response = self.client.post(
+			reverse('confirmar_solicitacao', args=[self.item.id]),
+			{
+				'foto_comprovante': invalid_photo,
+				'descricao_comprovante': 'Uma descrição válida.',
+			},
+			HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+		)
+
+		self.assertEqual(response.status_code, 400)
+		self.assertEqual(response.json()['message'], 'Selecione um arquivo de imagem válido.')
+		self.assertFalse(Solicitacao.objects.filter(item=self.item, solicitante=self.user).exists())
+
+	def test_jpeg_png_and_webp_images_are_accepted(self):
+		for image_format, extension in (
+			('JPEG', 'jpg'),
+			('JPEG', 'jpeg'),
+			('PNG', 'png'),
+			('WEBP', 'webp'),
+		):
+			with self.subTest(image_format=image_format):
+				item = Item.objects.create(
+					nome=f'Item {image_format}',
+					descricao='Teste',
+					local='Sala A107',
+					data_registro='2026-10-08',
+					status='perdi',
+					usuario=self.user,
+				)
+				response = self.client.post(
+					reverse('confirmar_solicitacao', args=[item.id]),
+					{
+						'foto_comprovante': self._image_upload_as(
+							image_format,
+							f'comprovante.{extension}',
+						),
+					},
+					HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+				)
+
+				self.assertEqual(response.status_code, 200)
+				self.assertTrue(response.json()['success'])
+
+	def test_requester_can_view_description_proof(self):
+		solicitacao = Solicitacao.objects.create(
+			item=self.item,
+			solicitante=self.user,
+			descricao_comprovante='Marca azul com uma etiqueta no verso.',
+		)
+
+		response = self.client.get(
+			reverse('detalhar_solicitacao', args=[solicitacao.id])
+		)
+
+		self.assertContains(response, 'Marca azul com uma etiqueta no verso.')
+
+	def test_item_detail_post_accepts_description_and_rejects_empty_proof(self):
+		url = reverse('detalhar_item', args=[self.item.id])
+		empty_response = self.client.post(url, {'descricao_comprovante': ' \t '})
+
+		self.assertEqual(empty_response.status_code, 400)
+		self.assertFalse(Solicitacao.objects.filter(item=self.item, solicitante=self.user).exists())
+
+		response = self.client.post(
+			url,
+			{'descricao_comprovante': 'Marca azul com uma etiqueta no verso.'},
+		)
+
+		self.assertRedirects(response, reverse('minhas_solicitacoes'))
+		solicitacao = Solicitacao.objects.get(item=self.item, solicitante=self.user)
+		self.assertEqual(solicitacao.descricao_comprovante, 'Marca azul com uma etiqueta no verso.')
 
 
 class EditProfileTests(TestCase):
@@ -953,6 +1082,23 @@ class AdminRequestLifecycleTests(TestCase):
 		self.assertContains(detail_response, 'Documentos')
 		self.assertContains(detail_response, '01/11/2026')
 		self.assertContains(detail_response, 'Aprovar solicitação')
+
+	def test_admin_can_inspect_description_only_proof(self):
+		solicitacao = Solicitacao.objects.create(
+			item=self.item,
+			solicitante=self.requester,
+			descricao_comprovante='Marca azul com uma etiqueta no verso.',
+		)
+
+		list_response = self.client.get(reverse('admin_solicitacoes'))
+		detail_response = self.client.get(
+			reverse('admin_detalhar_solicitacao', args=[solicitacao.id])
+		)
+
+		self.assertContains(list_response, 'Descrição disponível')
+		self.assertContains(detail_response, 'Descrição enviada')
+		self.assertContains(detail_response, 'Marca azul com uma etiqueta no verso.')
+		self.assertNotContains(detail_response, 'Nenhum comprovante disponível')
 
 	def test_approval_allows_pickup_without_marking_item_delivered(self):
 		response = self._post_action('aprovar')

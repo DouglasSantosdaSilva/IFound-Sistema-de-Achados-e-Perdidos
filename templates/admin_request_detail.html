@@ -2,7 +2,7 @@
 
 {% block admin_document_title %}Analisar solicitação{% endblock %}
 {% block admin_heading %}Analisar solicitação{% endblock %}
-{% block admin_description %}Confira os dados enviados pelo solicitante e o comprovante anexado.{% endblock %}
+{% block admin_description %}Confira os dados enviados pelo solicitante e as comprovações apresentadas.{% endblock %}
 {% block admin_badge %}Solicitação #{{ solicitacao.id|stringformat:"04d" }}{% endblock %}
 
 {% block admin_page_content %}
@@ -55,7 +55,7 @@
             <header class="if-admin-panel-heading">
                 <div>
                     <h3>Comprovante enviado</h3>
-                    <p>Imagem anexada à solicitação</p>
+                    <p>Foto e/ou descrição informada pelo solicitante</p>
                 </div>
                 <i class="bi bi-image" aria-hidden="true"></i>
             </header>
@@ -63,7 +63,14 @@
                 <a href="{{ solicitacao.foto_comprovante.url }}" target="_blank" rel="noopener">
                     <img src="{{ solicitacao.foto_comprovante.url }}" alt="Comprovante enviado por {{ solicitacao.solicitante.username }}">
                 </a>
-            {% else %}
+            {% endif %}
+            {% if solicitacao.descricao_comprovante %}
+                <div class="if-admin-proof-description">
+                    <strong>Descrição enviada</strong>
+                    <p>{{ solicitacao.descricao_comprovante }}</p>
+                </div>
+            {% endif %}
+            {% if not solicitacao.foto_comprovante and not solicitacao.descricao_comprovante %}
                 <div class="if-admin-empty-state">
                     <i class="bi bi-image" aria-hidden="true"></i>
                     <strong>Nenhum comprovante disponível</strong>

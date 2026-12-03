@@ -1409,6 +1409,11 @@ i.section-icon.bi-box-seam {
     text-align: center;
 }
 
+.claim-form .form-textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
 .claim-form-actions {
     display: flex;
     gap: 12px;
@@ -4789,6 +4794,23 @@ a.if-admin-nav-link:hover {
     border-radius: 7px;
 }
 
+.if-admin-proof-description {
+    padding: 12px 16px 16px;
+    color: #374357;
+    overflow-wrap: anywhere;
+}
+
+.if-admin-proof-description strong {
+    font-size: 11px;
+}
+
+.if-admin-proof-description p {
+    margin: 6px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
 .if-admin-proof-card > .if-admin-empty-state {
     min-height: 150px;
 }
@@ -5086,6 +5108,10 @@ a.if-admin-nav-link:hover {
     font-size: 13px;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+
+.request-proof-description {
+    white-space: pre-wrap;
 }
 
 .request-proof {

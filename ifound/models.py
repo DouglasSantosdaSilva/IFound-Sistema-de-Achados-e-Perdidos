@@ -59,7 +59,8 @@ class Solicitacao(models.Model):
 
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='solicitacoes')
     solicitante = models.ForeignKey(User, on_delete=models.CASCADE, related_name='minhas_solicitacoes')
-    foto_comprovante = models.ImageField(upload_to='comprovantes/')
+    foto_comprovante = models.ImageField(upload_to='comprovantes/', blank=True)
+    descricao_comprovante = models.TextField(blank=True, default='')
     data_solicitacao = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='em_analise')
     motivo_recusa = models.TextField(blank=True, max_length=1000)
