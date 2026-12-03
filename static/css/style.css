@@ -220,7 +220,7 @@ button {
     inset: 0;
     z-index: 0;
     background-size: cover;
-    background-position: center;
+    background-position: 50% 50%;
     background-repeat: no-repeat;
 }
 
@@ -1716,6 +1716,7 @@ i.section-icon.bi-box-seam {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: 50% 50%;
 }
 
 .image-overlay {
@@ -2216,7 +2217,7 @@ i.section-icon.bi-box-seam {
     align-items: center;
     padding: 48px 24px;
     background-size: cover;
-    background-position: center;
+    background-position: 50% 50%;
     background-repeat: no-repeat;
 }
 
@@ -2779,7 +2780,7 @@ a.profile-menu-item:hover i {
     min-height: 230px;
     align-items: center;
     padding: 42px 24px;
-    background-position: center;
+    background-position: 50% 50%;
     background-size: cover;
     background-repeat: no-repeat;
 }
@@ -3480,7 +3481,7 @@ a.profile-menu-item:hover i {
     min-height: 205px;
     align-items: center;
     padding: 36px 24px;
-    background-position: center;
+    background-position: 50% 50%;
     background-size: cover;
     background-repeat: no-repeat;
 }
