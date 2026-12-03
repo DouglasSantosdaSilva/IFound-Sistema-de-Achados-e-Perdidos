@@ -270,7 +270,11 @@ def cadastro_view(request):
         turma=turma
     )
 
-    login(request, user)
+    login(
+        request,
+        user,
+        backend='django.contrib.auth.backends.ModelBackend',
+    )
 
     messages.success(request, 'Conta criada com sucesso!')
 

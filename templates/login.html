@@ -223,6 +223,13 @@
 
                 </form>
 
+                <form method="post" action="{% url 'social:begin' 'suap' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-auth btn-suap">
+                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                        Acessar pelo SUAP
+                    </button>
+                </form>
 
                 <div class="auth-footer">
 
@@ -447,6 +454,13 @@
 
                 </form>
 
+                <form method="post" action="{% url 'social:begin' 'suap' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-auth btn-suap">
+                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                        Acessar pelo SUAP
+                    </button>
+                </form>
 
                 <div class="auth-footer">
 

@@ -1979,13 +1979,18 @@ i.section-icon.bi-box-seam {
 
 .btn-suap {
     background: rgba(96, 212, 255, 0.15);
-    color: #60d4ff;
-    border: 1px solid #60d4ff;
+    color: var(--color-primary-dark);
+    border: 1px solid var(--color-primary);
     margin-top: 0;
 }
 
 .btn-suap:hover {
     background: rgba(96, 212, 255, 0.25);
+}
+
+.btn-suap:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
 }
 
 .auth-footer {
