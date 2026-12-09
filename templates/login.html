@@ -83,20 +83,11 @@
 
                 <button
                     type="button"
-                    class="auth-tab {% if active_tab != 'signup' %}active{% endif %}"
+                    class="auth-tab active"
                     data-tab="login"
                 >
                     <i class="bi bi-box-arrow-in-right"></i>
                     Entrar
-                </button>
-
-                <button
-                    type="button"
-                    class="auth-tab {% if active_tab == 'signup' %}active{% endif %}"
-                    data-tab="signup"
-                >
-                    <i class="bi bi-person-plus"></i>
-                    Cadastro
                 </button>
 
             </div>
@@ -122,7 +113,7 @@
             <!-- ========================= -->
 
             <div
-                class="auth-tab-content {% if active_tab != 'signup' %}active{% endif %}"
+                class="auth-tab-content active"
                 id="login-tab"
             >
 
@@ -242,236 +233,6 @@
 
             </div>
 
-
-            <!-- ========================= -->
-            <!-- ABA CADASTRO -->
-            <!-- ========================= -->
-
-            <div
-                class="auth-tab-content {% if active_tab == 'signup' %}active{% endif %}"
-                id="signup-tab"
-            >
-
-                <h2>Criar Conta</h2>
-
-                <p class="signup-description">
-                    Cadastre-se no iFound para registrar e acompanhar
-                    seus itens.
-                </p>
-
-
-                <form
-                    method="POST"
-                    action="{% url 'cadastro' %}"
-                    class="auth-form"
-                >
-
-                    {% csrf_token %}
-
-
-                    <!-- NOME -->
-                    <div class="form-group">
-
-                        <label for="nome_completo">
-                            <i class="bi bi-person"></i>
-                            Nome completo
-                        </label>
-
-                        <input
-                            type="text"
-                            id="nome_completo"
-                            name="nome_completo"
-                            placeholder="Digite seu nome completo"
-                            required
-                            autocomplete="name"
-                            class="form-input"
-                            value="{{ request.POST.nome_completo|default:'' }}"
-                        >
-
-                    </div>
-
-
-                    <!-- MATRÍCULA -->
-                    <div class="form-group">
-
-                        <label for="matricula">
-                            <i class="bi bi-person-badge"></i>
-                            Matrícula
-                        </label>
-
-                        <input
-                            type="text"
-                            id="matricula"
-                            name="matricula"
-                            placeholder="Digite sua matrícula"
-                            required
-                            autocomplete="username"
-                            class="form-input"
-                            value="{{ request.POST.matricula|default:'' }}"
-                        >
-
-                    </div>
-
-
-                    <!-- E-MAIL -->
-                    <div class="form-group">
-
-                        <label for="email">
-                            <i class="bi bi-envelope"></i>
-                            E-mail
-                        </label>
-
-                        <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            placeholder="Digite seu e-mail"
-                            required
-                            autocomplete="email"
-                            class="form-input"
-                            value="{{ request.POST.email|default:'' }}"
-                        >
-
-                    </div>
-
-
-                    <!-- CURSO -->
-                    <div class="form-group">
-
-                        <label for="curso">
-                            <i class="bi bi-mortarboard"></i>
-                            Curso
-                        </label>
-
-                        <input
-                            type="text"
-                            id="curso"
-                            name="curso"
-                            placeholder="Ex.: Informática para Internet"
-                            required
-                            class="form-input"
-                            value="{{ request.POST.curso|default:'' }}"
-                        >
-
-                    </div>
-
-
-                    <!-- TURMA -->
-                    <div class="form-group">
-
-                        <label for="turma">
-                            <i class="bi bi-people"></i>
-                            Turma
-                        </label>
-
-                        <input
-                            type="text"
-                            id="turma"
-                            name="turma"
-                            placeholder="Ex.: 4V"
-                            required
-                            class="form-input"
-                            value="{{ request.POST.turma|default:'' }}"
-                        >
-
-                    </div>
-
-
-                    <!-- SENHA -->
-                    <div class="form-group">
-
-                        <label for="signup_password">
-                            <i class="bi bi-lock"></i>
-                            Senha
-                        </label>
-
-                        <div class="password-wrapper">
-
-                            <input
-                                type="password"
-                                id="signup_password"
-                                name="password"
-                                placeholder="Crie uma senha"
-                                required
-                                autocomplete="new-password"
-                                class="form-input"
-                            >
-
-                            <button
-                                type="button"
-                                class="password-toggle"
-                                aria-label="Mostrar/Ocultar senha"
-                            >
-                                <i class="bi bi-eye"></i>
-                            </button>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- CONFIRMAR SENHA -->
-                    <div class="form-group">
-
-                        <label for="password_confirm">
-                            <i class="bi bi-lock-fill"></i>
-                            Confirmar senha
-                        </label>
-
-                        <div class="password-wrapper">
-
-                            <input
-                                type="password"
-                                id="password_confirm"
-                                name="password_confirm"
-                                placeholder="Digite a senha novamente"
-                                required
-                                autocomplete="new-password"
-                                class="form-input"
-                            >
-
-                            <button
-                                type="button"
-                                class="password-toggle"
-                                aria-label="Mostrar/Ocultar senha"
-                            >
-                                <i class="bi bi-eye"></i>
-                            </button>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- BOTÃO CADASTRO -->
-                    <button
-                        type="submit"
-                        class="btn-auth btn-login"
-                    >
-                        <i class="bi bi-person-plus"></i>
-                        Criar minha conta
-                    </button>
-
-                </form>
-
-                <form method="post" action="{% url 'social:begin' 'suap' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-auth btn-suap">
-                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                        Acessar pelo SUAP
-                    </button>
-                </form>
-
-                <div class="auth-footer">
-
-                    <p>
-                        Ao criar sua conta, seus dados serão armazenados
-                        no sistema iFound.
-                    </p>
-
-                </div>
-
-            </div>
 
         </div>
 
