@@ -152,6 +152,38 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+AZURE_STORAGE_CONNECTION_STRING = os.environ.get(
+    'AZURE_STORAGE_CONNECTION_STRING',
+    '',
+).strip()
+AZURE_STORAGE_CONTAINER = os.environ.get(
+    'AZURE_STORAGE_CONTAINER',
+    'ifound-media',
+)
+AZURE_STORAGE_ACCOUNT_NAME = os.environ.get('AZURE_STORAGE_ACCOUNT_NAME')
+
+if AZURE_STORAGE_CONNECTION_STRING:
+    DEFAULT_STORAGE = {
+        'BACKEND': 'storages.backends.azure_storage.AzureStorage',
+        'OPTIONS': {
+            'connection_string': AZURE_STORAGE_CONNECTION_STRING,
+            'azure_container': AZURE_STORAGE_CONTAINER,
+            'account_name': AZURE_STORAGE_ACCOUNT_NAME,
+            'expiration_secs': 3600,
+        },
+    }
+else:
+    DEFAULT_STORAGE = {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    }
+
+STORAGES = {
+    'default': DEFAULT_STORAGE,
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
+
 # Email. Console is the local default; SMTP can be configured through environment variables.
 EMAIL_BACKEND = os.environ.get(
     'EMAIL_BACKEND',
