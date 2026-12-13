@@ -33,6 +33,10 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+CSRF_TRUSTED_ORIGINS = [
+    'https://ifound-ifrn-spp-afbwhwerdebde9g2.brazilsouth-01.azurewebsites.net',
+]
+
 
 # Application definition
 
