@@ -37,6 +37,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://ifound-ifrn-spp-afbwhwerdebde9g2.brazilsouth-01.azurewebsites.net',
 ]
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Application definition
 
