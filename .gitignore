@@ -12,3 +12,7 @@ env/
 Thumbs.db
 db.sqlite3
 .env
+db.sqlite3backup
+__pycache__/
+*.py[cod]
+staticfiles/
